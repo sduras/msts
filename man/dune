@@ -1,3 +1,4 @@
 (install
  (section man)
+ (enabled_if (= %{os_type} Unix))
  (files (msts.3 as man3/msts.3)))
