@@ -1,0 +1,8 @@
+(library
+ (name msts)
+ (public_name msts)
+ (modules msts constants)
+ ; -70: missing-mli suppressed globally because constants.ml is intentionally
+ ; internal. Warning 70 fires before the compiler reads file-level attributes,
+ ; so it cannot be suppressed with [@@@warning "-70"] inside the file.
+ (flags (:standard -w +a-70 -warn-error +a-70)))

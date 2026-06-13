@@ -1,0 +1,3 @@
+(install
+ (section man)
+ (files (msts.3 as man3/msts.3)))

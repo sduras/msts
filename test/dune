@@ -1,0 +1,4 @@
+(test
+ (name test_msts)
+ (libraries msts)
+ (flags (:standard -w +a -warn-error +a)))

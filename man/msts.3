@@ -1,0 +1,156 @@
+.Dd June 13, 2026
+.Dt MSTS 3
+.Os
+.Sh NAME
+.Nm msts
+.Nd geocentric lunar ephemeris
+.Sh SYNOPSIS
+.Bd -literal
+val compute : float -> Msts.ephemeris
+val phase_name_to_string : Msts.phase_name -> string
+.Ed
+.Sh DESCRIPTION
+.Nm
+computes the geocentric ecliptic position and phase of the Moon from a Unix
+timestamp.
+.Pp
+The algorithm is due to Paul Schlyter
+.Pq Pa http://www.stjarnhimlen.se/comp/ppcomp.html :
+Keplerian orbital elements propagated linearly from a fixed epoch, corrected
+by twelve longitude, five latitude, and two distance perturbation terms.
+.Pp
+All coordinates are geocentric, referenced to the mean ecliptic and equinox
+of date.
+Longitude is measured eastward from the vernal equinox.
+Latitude is positive north of the ecliptic plane.
+.Sh TYPES
+.Ss ephemeris
+The record returned by
+.Fn Msts.compute :
+.Bd -literal
+type ephemeris = {
+  position : position;
+  phase    : phase;
+}
+.Ed
+.Ss position
+.Bd -literal
+type position = {
+  longitude_deg : float;  (* ecliptic longitude, [0, 360) degrees *)
+  latitude_deg  : float;  (* ecliptic latitude, [-90, +90] degrees *)
+  distance_km   : float;  (* Earth-Moon distance, kilometres *)
+}
+.Ed
+.Ss phase
+.Bd -literal
+type phase = {
+  name                 : phase_name;
+  illuminated_fraction : float;  (* [0, 1] *)
+  phase_angle_deg      : float;  (* [0, 180] degrees *)
+  elongation_deg       : float;  (* [0, 360) degrees *)
+}
+.Ed
+Elongation is
+.Li lambda_moon - lambda_sun ,
+normalised to
+.Li [0, 360) .
+Phase angle is
+.Li 180 - min(elongation, 360 - elongation) .
+Illuminated fraction is
+.Li (1 + cos(phase_angle)) / 2 .
+.Ss phase_name
+The eight constructors partition the elongation circle with no gaps:
+.Bl -tag -width "Waxing_crescent" -compact
+.It New_moon
+.Li [0, 22.5)
+and
+.Li [337.5, 360)
+.It Waxing_crescent
+.Li [22.5, 67.5)
+.It First_quarter
+.Li [67.5, 112.5)
+.It Waxing_gibbous
+.Li [112.5, 157.5)
+.It Full_moon
+.Li [157.5, 202.5)
+.It Waning_gibbous
+.Li [202.5, 247.5)
+.It Last_quarter
+.Li [247.5, 292.5)
+.It Waning_crescent
+.Li [292.5, 337.5)
+.El
+.Sh FUNCTIONS
+.Ss Msts.compute
+.Bd -literal
+val compute : float -> Msts.ephemeris
+.Ed
+.Pp
+Returns the geocentric lunar position and phase for a Unix timestamp.
+The argument is seconds since 1970-01-01T00:00:00Z; fractional seconds
+are accepted.
+Raises
+.Li Invalid_argument
+if the argument is NaN or infinite.
+For all finite float values the function is total.
+.Ss Msts.phase_name_to_string
+.Bd -literal
+val phase_name_to_string : Msts.phase_name -> string
+.Ed
+.Pp
+Returns the English name for a
+.Li phase_name
+constructor.
+Total; raises no exceptions.
+.Sh ERRORS
+.Fn Msts.compute
+raises
+.Li Invalid_argument
+with the message
+.Qq Msts.compute: unix_time must be finite
+when given NaN or an infinite value.
+No other exceptions cross the public interface.
+.Sh ACCURACY
+Validated against JPL Horizons (DE441) over the supported interval
+1900-01-01 through 2100-12-31:
+.Pp
+.Bl -column "Illuminated fraction" "Limit" -compact
+.It Sy Quantity Ta Sy Limit
+.It Longitude        Ta 2.0 deg
+.It Latitude         Ta 0.5 deg
+.It Distance         Ta 1%
+.It Illuminated fraction Ta 0.02
+.El
+.Pp
+Results outside the supported interval are mathematically defined but
+their accuracy is not validated.
+.Sh TIME SCALE
+Input is interpreted as UTC.
+The algorithm is defined on UT.
+The difference ΔT = TT − UTC is approximately 60–70 seconds over the
+supported interval, contributing less than 0.1 degrees to lunar longitude.
+ΔT correction is not applied.
+.Sh EXAMPLES
+Print the current phase, illuminated fraction, and distance:
+.Bd -literal
+let () =
+  let e = Msts.compute (Unix.gettimeofday ()) in
+  Printf.printf "%s  %.1f%%  %.0f km\n"
+    (Msts.phase_name_to_string e.Msts.phase.Msts.name)
+    (e.Msts.phase.Msts.illuminated_fraction *. 100.0)
+    e.Msts.position.Msts.distance_km
+.Ed
+.Pp
+Convert a calendar date to a Unix timestamp and query it:
+.Bd -literal
+(* 2000-01-01T12:00:00Z = J2000.0 *)
+let e = Msts.compute 946728000.0
+.Ed
+.Sh SEE ALSO
+Schlyter, Paul.
+.Dq Planetary Positions .
+.Pa http://www.stjarnhimlen.se/comp/ppcomp.html
+.Sh AUTHORS
+.An Sergiy Duras
+.Sh LICENSE
+ISC

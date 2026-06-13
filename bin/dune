@@ -1,0 +1,4 @@
+(executable
+ (name msts_show)
+ (libraries msts unix)
+ (flags (:standard -w +a-70 -warn-error +a-70)))
